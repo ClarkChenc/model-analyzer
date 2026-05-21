@@ -1,0 +1,7 @@
+from __future__ import annotations
+
+import json
+
+
+def render_json(payload: dict) -> str:
+    return json.dumps(payload, indent=2, ensure_ascii=False)
