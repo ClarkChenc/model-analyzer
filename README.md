@@ -13,15 +13,35 @@
 - `PyTorch`：通过入口 Python 文件加载 `nn.Module` 与样例输入
 - `ONNX`：通过图和 shape 推断恢复算子级统计
 
-## 为什么做这个工具
+## 环境要求
 
-不同框架的模型往往分散在训练脚本、推理图、导出产物和 benchmarking 脚本中。想要对“一个模型到底算了多少、跑得多快、离硬件峰值还有多远”形成统一认知，通常需要同时拼接静态分析与动态测试。
+运行本项目之前，建议先确认以下基础环境：
 
-这个工具的核心思路是：
+- `Python >= 3.10`
+- `pip >= 23`
+- 建议使用独立虚拟环境，如 `venv` 或 `conda`
 
-- 用统一口径估算静态 `FLOPs / 参数 / 激活`
-- 用统一命令做吞吐测试
-- 把两者拼成 `MFU`
+按功能不同，还需要满足以下依赖前提：
+
+- 基础 CLI：
+  - 只需要 Python 环境，可直接安装基础包
+- PyTorch 分析：
+  - 需要安装 `PyTorch >= 2.2`
+  - 当前静态分析依赖 `torch.fx`
+- ONNX 分析与运行时能力：
+  - 需要安装 `onnx >= 1.16`
+  - 需要安装 `onnxruntime >= 1.18`
+  - 需要安装 `numpy >= 1.26`
+
+如果你要计算 `MFU`，还需要准备以下信息之一：
+
+- 通过 `--gpu` 指定内置 GPU 型号
+- 通过 `--peak-tflops` 显式提供硬件理论峰值
+
+如果你要在 `CUDA` 设备上运行 `PyTorch benchmark`，还需要确保：
+
+- 本机 PyTorch 安装与 CUDA 环境匹配
+- `torch.cuda.is_available()` 为 `True`
 
 ## 安装
 
@@ -90,8 +110,8 @@ model-analyzer flops --framework pytorch --entry examples/torch_mlp.py --json
 
 - `token_count(sample_inputs)`：显式声明每步 token 数，避免 CLI 自动推断误差
 
-示例见 [torch_mlp.py](file:///Users/chencheng/project/model-analyzer/examples/torch_mlp.py)。
-Transformer 示例见 [torch_transformer.py](file:///Users/chencheng/project/model-analyzer/examples/torch_transformer.py)。
+示例见 [torch\_mlp.py](file:///Users/chencheng/project/model-analyzer/examples/torch_mlp.py)。
+Transformer 示例见 [torch\_transformer.py](file:///Users/chencheng/project/model-analyzer/examples/torch_transformer.py)。
 
 ## 当前支持的 FLOPs 规则
 
@@ -170,3 +190,4 @@ MFU = achieved_model_flops / peak_hardware_flops
 - 支持更多硬件峰值库和自动设备探测
 - 输出更适合 agent 集成的结构化结果
 - 封装为可直接接入 agent 的 skill
+
