@@ -32,6 +32,7 @@
   - 需要安装 `onnx >= 1.16`
   - 需要安装 `onnxruntime >= 1.18`
   - 需要安装 `numpy >= 1.26`
+  - 如果使用 `onnx-tool` 分析入口，还需要安装 `onnx-tool >= 1.0.1`
 
 如果你要计算 `MFU`，还需要准备以下信息之一：
 
@@ -77,6 +78,7 @@ pip install -e ".[dev]"
 model-analyzer flops --framework pytorch --entry examples/torch_mlp.py
 model-analyzer flops --framework pytorch --entry examples/torch_transformer.py
 model-analyzer flops --framework onnx --model path/to/model.onnx
+model-analyzer onnx-tool-flops --model path/to/model.onnx
 ```
 
 运行时基准：
@@ -97,7 +99,31 @@ model-analyzer mfu --framework onnx --model path/to/model.onnx --dtype fp16 --pe
 
 ```bash
 model-analyzer flops --framework pytorch --entry examples/torch_mlp.py --json
+model-analyzer onnx-tool-flops --model examples/tmp/wangzhibo_model.onnx --json
 ```
+
+## onnx-tool FLOPs 分析
+
+如果你想基于 `onnx-tool` 获取 ONNX 图的 FLOPs，可以使用独立命令：
+
+```bash
+model-analyzer onnx-tool-flops --model examples/tmp/wangzhibo_model.onnx
+```
+
+对于带动态 shape 的模型，可以显式指定输入 shape：
+
+```bash
+model-analyzer onnx-tool-flops \
+  --model path/to/model.onnx \
+  --input-shape input_ids=1,128 \
+  --input-shape attention_mask=1,128
+```
+
+说明：
+
+- 这个入口会优先显示 `GFLOPs`，括号中保留精确 `FLOPs`
+- 默认会把未知或动态维度回填为 `1`，避免 `onnx-tool` 无法完成 shape infer
+- 对带 external data 的 ONNX，会以 `load_external_data=False` 读取图结构，适合先做静态图级复杂度分析
 
 ## PyTorch 入口约定
 
@@ -170,6 +196,7 @@ MFU = achieved_model_flops / peak_hardware_flops
 
 - `src/model_analyzer/frontends/`：按框架拆分输入适配逻辑
 - `src/model_analyzer/analyzers/`：按分析任务拆分调度逻辑
+- `src/model_analyzer/tools/`：放独立工具实现，如基于 `onnx-tool` 的专用分析入口
 - `src/model_analyzer/reporters/`：按输出格式拆分渲染逻辑
 - `src/model_analyzer/core/`：共享数据结构、公式、硬件解析与汇总逻辑
 - `src/model_analyzer/registry/`：集中管理算子规则和硬件注册表
@@ -190,4 +217,3 @@ MFU = achieved_model_flops / peak_hardware_flops
 - 支持更多硬件峰值库和自动设备探测
 - 输出更适合 agent 集成的结构化结果
 - 封装为可直接接入 agent 的 skill
-

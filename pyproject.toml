@@ -16,7 +16,7 @@ dependencies = []
 
 [project.optional-dependencies]
 pytorch = ["torch>=2.2"]
-onnx = ["onnx>=1.16", "onnxruntime>=1.18", "numpy>=1.26"]
+onnx = ["onnx>=1.16", "onnxruntime>=1.18", "numpy>=1.26", "onnx-tool>=1.0.1"]
 dev = ["pytest>=8.0"]
 
 [project.scripts]

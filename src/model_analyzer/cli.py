@@ -5,6 +5,7 @@ from pathlib import Path
 
 from model_analyzer.analyzers import run_flops, run_mfu, run_runtime
 from model_analyzer.reporters import render_json, render_mfu, render_runtime, render_summary
+from model_analyzer.tools import analyze_onnx_with_onnx_tool
 
 
 def _add_common_model_args(parser: argparse.ArgumentParser) -> None:
@@ -25,6 +26,21 @@ def _resolve_source(args: argparse.Namespace) -> str:
     return str(Path(args.model).resolve())
 
 
+def _parse_named_shapes(values: list[str] | None) -> dict[str, tuple[int, ...]]:
+    if not values:
+        return {}
+    dynamic_shapes: dict[str, tuple[int, ...]] = {}
+    for item in values:
+        if "=" not in item:
+            raise SystemExit(f"无效的 --input-shape 格式: {item}，应为 name=dim1,dim2,...")
+        name, raw_shape = item.split("=", 1)
+        dims = tuple(int(part.strip()) for part in raw_shape.split(",") if part.strip())
+        if not name.strip() or not dims:
+            raise SystemExit(f"无效的 --input-shape 格式: {item}，应为 name=dim1,dim2,...")
+        dynamic_shapes[name.strip()] = dims
+    return dynamic_shapes
+
+
 def _run_flops(args: argparse.Namespace) -> int:
     _resolve_source(args)
     summary = run_flops(
@@ -32,6 +48,20 @@ def _run_flops(args: argparse.Namespace) -> int:
         entry=args.entry,
         model=args.model,
         tokens_per_step=args.tokens_per_step,
+    )
+    if args.json:
+        print(render_json(summary.to_dict()))
+    else:
+        print(render_summary(summary))
+    return 0
+
+
+def _run_onnx_tool_flops(args: argparse.Namespace) -> int:
+    model_path = str(Path(args.model).resolve())
+    summary = analyze_onnx_with_onnx_tool(
+        model_path,
+        tokens_per_step=args.tokens_per_step,
+        dynamic_shapes=_parse_named_shapes(args.input_shape),
     )
     if args.json:
         print(render_json(summary.to_dict()))
@@ -99,6 +129,17 @@ def build_parser() -> argparse.ArgumentParser:
     flops_parser = subparsers.add_parser("flops", help="执行静态复杂度分析。")
     _add_common_model_args(flops_parser)
     flops_parser.set_defaults(handler=_run_flops)
+
+    onnx_tool_parser = subparsers.add_parser("onnx-tool-flops", help="使用 onnx-tool 执行 ONNX FLOPs 分析。")
+    onnx_tool_parser.add_argument("--model", required=True, help="ONNX 模型文件路径。")
+    onnx_tool_parser.add_argument("--tokens-per-step", type=int, help="显式指定每步 token 数，覆盖自动推断。")
+    onnx_tool_parser.add_argument(
+        "--input-shape",
+        action="append",
+        help="为动态输入显式指定 shape，格式为 name=dim1,dim2,...；可重复传入。",
+    )
+    onnx_tool_parser.add_argument("--json", action="store_true", help="输出 JSON。")
+    onnx_tool_parser.set_defaults(handler=_run_onnx_tool_flops)
 
     bench_parser = subparsers.add_parser("bench", help="执行运行时基准测试。")
     _add_common_model_args(bench_parser)

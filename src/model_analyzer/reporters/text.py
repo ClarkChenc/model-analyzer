@@ -11,13 +11,21 @@ def _format_number(value: int | float | None) -> str:
     return f"{value:,.4f}"
 
 
+def _format_flops(value: int | float | None) -> str:
+    if value is None:
+        return "-"
+    exact = _format_number(value)
+    gflops = float(value) / 1e9
+    return f"{gflops:,.4f} GFLOPs ({exact} FLOPs)"
+
+
 def render_summary(summary: AnalysisSummary) -> str:
     lines = [
         f"framework            : {summary.framework}",
         f"source               : {summary.source}",
         f"input_shapes         : {summary.input_shapes}",
-        f"total_flops          : {_format_number(summary.total_flops)}",
-        f"flops_per_token      : {_format_number(summary.flops_per_token)}",
+        f"total_flops          : {_format_flops(summary.total_flops)}",
+        f"flops_per_token      : {_format_flops(summary.flops_per_token)}",
         f"total_params         : {_format_number(summary.total_params)}",
         f"activation_elements  : {_format_number(summary.total_activation_elements)}",
         f"coverage_ratio       : {summary.coverage_ratio:.2%}",
@@ -31,7 +39,7 @@ def render_summary(summary: AnalysisSummary) -> str:
     else:
         for node in ranked:
             lines.append(
-                f"  - {node.op_type:<20} flops={_format_number(node.flops):>15} "
+                f"  - {node.op_type:<20} flops={_format_flops(node.flops)} "
                 f"outputs={node.output_shapes or '-'} covered={node.covered}"
             )
     return "\n".join(lines)
@@ -60,7 +68,7 @@ def render_mfu(mfu: MFUResult) -> str:
             f"dtype                : {mfu.dtype}",
             f"peak_tflops          : {_format_number(mfu.peak_tflops)}",
             f"achieved_tflops      : {_format_number(mfu.achieved_tflops)}",
-            f"model_flops_per_token: {_format_number(mfu.model_flops_per_token)}",
+            f"model_flops_per_token: {_format_flops(mfu.model_flops_per_token)}",
             f"tokens_per_second    : {_format_number(mfu.tokens_per_second)}",
             f"mfu                  : {mfu.mfu:.4%}",
         ]
